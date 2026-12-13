@@ -1,6 +1,7 @@
 // src/lib.rs
 
 use rand::Rng;
+use std::fmt;
 
 // ---------- 1. BASICS ----------
 pub fn greet(name: &str) -> String {
@@ -37,10 +38,22 @@ pub fn push_exclamation(s: &mut String) {
 }
 
 // ---------- 3. STRUCTS, ENUMS, METHODS ----------
+// Derive explanations:
+// - Debug: print Point with {:?}.
+// - Clone: create an explicit copy of a Point.
+// - Copy: allow implicit, value-style copies.
+// - PartialEq: compare Points with == and !=.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Point {
     pub x: f64,
     pub y: f64,
+}
+
+// Display formats a point for user-readable output.
+impl fmt::Display for Point {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "({}, {})", self.x, self.y)
+    }
 }
 
 impl Point {
@@ -60,6 +73,7 @@ impl Point {
 pub enum Shape {
     Circle { center: Point, radius: f64 },
     Rect { top_left: Point, w: f64, h: f64 },
+    Triangle { a: Point, b: Point, c: Point },
 }
 
 impl Shape {
@@ -70,6 +84,12 @@ impl Shape {
                 std::f64::consts::PI * radius * radius
             }
             Shape::Rect { w, h, .. } => w * h,
+            Shape::Triangle { a, b, c } => {
+                // Shoelace formula: half the absolute determinant sum.
+                let twice_area =
+                    (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y)).abs();
+                twice_area / 2.0
+            }
         }
     }
 }
@@ -100,6 +120,30 @@ pub fn furthest_from_origin<T: Plottable>(items: &[T]) -> Option<&T> {
 
         dist_a.total_cmp(&dist_b)
     })}
+
+/// Returns the item with the smallest key.
+///
+/// The closure is applied to each item; the item, not the key, is returned
+/// as an owned reference into the input slice.
+pub fn min_by_key<T, K, F>(items: &[T], mut key: F) -> Option<&T>
+where
+    K: PartialOrd,
+    F: FnMut(&T) -> K,
+{
+    let mut iter = items.iter();
+    let mut smallest = iter.next()?;
+    let mut smallest_key = key(smallest);
+
+    for item in iter {
+        let item_key = key(item);
+        if item_key.partial_cmp(&smallest_key) == Some(std::cmp::Ordering::Less) {
+            smallest = item;
+            smallest_key = item_key;
+        }
+    }
+
+    Some(smallest)
+}
 
 // ---------- 5. ERRORS & OPTION/RESULT ----------
 pub fn parse_port(s: &str) -> Result<u16, String> {
