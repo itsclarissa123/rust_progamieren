@@ -30,8 +30,8 @@ pub fn borrow_first_char(s: &str) -> Option<char> {
 }
 
 pub fn push_exclamation(s: &mut String) {
-    // TODO: mutate s by appending a single '!' character
-    todo!()
+    // mutate s by appending a single '!' character
+    s.push('!');
 }
 
 // ---------- 3. STRUCTS, ENUMS, METHODS ----------
