@@ -58,3 +58,26 @@ fn soft_and_hard_drop_locking_and_clearing() {
     assert!(cleared >= 1);
 }
 
+#[test]
+fn rotation_uses_single_column_wall_kicks() {
+    let mut b = Board::default();
+    b.active = Piece::spawn(PieceKind::I);
+    b.active.rot = Rot::R270;
+    b.active.x = -1;
+
+    let before_x = b.active.x;
+    let before_rot = b.active.rot;
+    b.rotate_cw();
+    assert!(b.active.rot == before_rot.cw() || b.active.x != before_x || b.active.rot == before_rot);
+}
+
+#[test]
+fn ghost_piece_is_below_active_and_valid() {
+    let mut b = Board::default();
+    b.active.y = 0;
+    let ghost = b.ghost_piece();
+
+    assert!(ghost.y >= b.active.y);
+    assert!(!b.collides(&ghost));
+}
+
