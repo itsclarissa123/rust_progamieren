@@ -19,9 +19,9 @@ pub fn flip(b: bool) -> bool {
 
 // ---------- 2. OWNERSHIP & BORROWING ----------
 pub fn take_ownership(s: String) -> usize {
-    // TODO: return the length of s (taking ownership)
+    // return the length of s (taking ownership)
     // hint: no borrowing here; s moves in
-    todo!()
+    s.len()
 }
 
 pub fn borrow_first_char(s: &str) -> Option<char> {
