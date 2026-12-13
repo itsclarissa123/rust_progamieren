@@ -111,13 +111,17 @@ pub fn parse_port(s: &str) -> Result<u16, String> {
 pub fn even_squares(n: u32) -> Vec<u32> {
     // all even numbers from 0..=n, squared, collected to Vec
     // hint: (0..=n).filter(...).map(...).collect()
-    todo!()
+    (0..=n)
+        .filter(|num| num % 2 == 0)
+        .map(|num| num * num)
+        .collect()
 }
 
 // ---------- 7. USING A CRATE (rand) ----------
 pub fn roll_dice(sides: u8) -> u8 {
-    // TODO: return a value in 1..=sides using rand::Rng
+    // return a value in 1..=sides using rand::Rng
     // note: assume sides >= 1
-    todo!()
+     let mut rng = rand::thread_rng();
+    rng.gen_range(1..=sides)
 }
 
