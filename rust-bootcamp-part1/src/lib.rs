@@ -1,5 +1,7 @@
 // src/lib.rs
 
+use rand::Rng;
+
 // ---------- 1. BASICS ----------
 pub fn greet(name: &str) -> String {
     // return "Hello, <name>!"
