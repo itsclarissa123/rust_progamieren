@@ -13,8 +13,8 @@ pub fn sum(nums: &[i32]) -> i32 {
 }
 
 pub fn flip(b: bool) -> bool {
-    // TODO: return the opposite boolean
-    todo!()
+    // return the opposite boolean
+    !b
 }
 
 // ---------- 2. OWNERSHIP & BORROWING ----------
