@@ -2,7 +2,7 @@
 //!
 //! Board is 10 x 20 (visible). Coordinates: (x,y), x:0..10, y:0..20 (0 at top).
 
-use rand::{seq::SliceRandom, rng};
+use rand::{rng, seq::SliceRandom};
 
 pub const W: usize = 10;
 pub const H: usize = 20;
@@ -42,17 +42,27 @@ impl Piece {
 
     /// Return the 4 blocks that make up this piece in board coords.
     pub fn blocks(&self) -> [(i32, i32); 4] {
-        // TODO: return coordinates for the active rotation.
-        // Represent each tetromino in a 4x4 local grid, then rotate.
-        // Hints:
-        //  - Define each shape at R0 as a list of (lx, ly) in 0..4
-        //  - Apply rotation:
-        //      R0: (x,y)
-        //      R90: (3-y, x)
-        //      R180: (3-x, 3-y)
-        //      R270: (y, 3-x)
-        //  - Translate by (self.x, self.y)
-        unimplemented!()
+        let base: [(i32, i32); 4] = match self.kind {
+            PieceKind::I => [(0, 1), (1, 1), (2, 1), (3, 1)],
+            PieceKind::O => [(1, 0), (2, 0), (1, 1), (2, 1)],
+            PieceKind::T => [(1, 0), (0, 1), (1, 1), (2, 1)],
+            PieceKind::S => [(1, 0), (2, 0), (0, 1), (1, 1)],
+            PieceKind::Z => [(0, 0), (1, 0), (1, 1), (2, 1)],
+            PieceKind::J => [(0, 0), (0, 1), (1, 1), (2, 1)],
+            PieceKind::L => [(2, 0), (0, 1), (1, 1), (2, 1)],
+        };
+
+        let mut result = [(0, 0); 4];
+        for (i, (lx, ly)) in base.iter().enumerate() {
+            let (rx, ry) = match self.rot {
+                Rot::R0 => (*lx, *ly),
+                Rot::R90 => (3 - *ly, *lx),
+                Rot::R180 => (3 - *lx, 3 - *ly),
+                Rot::R270 => (*ly, 3 - *lx),
+            };
+            result[i] = (rx + self.x, ry + self.y);
+        }
+        result
     }
 }
 
@@ -101,8 +111,8 @@ impl Board {
     }
 
     fn spawn_new_active(&mut self) {
+        self.active = Piece::spawn(self.draw_from_bag());
         self.next = self.draw_from_bag();
-        self.active = Piece::spawn(self.next);
         // If it collides immediately -> game over
         if self.collides(&self.active) {
             self.game_over = true;
@@ -114,10 +124,15 @@ impl Board {
     }
 
     pub fn collides(&self, p: &Piece) -> bool {
-        // TODO: true if any block is out of bounds (y<0 is allowed until lock) or hits Solid.
-        // Treat y<0 as *allowed* (spawning above the board), but x bounds must hold.
-        // Once y>=0, check cell occupancy.
-        unimplemented!()
+        for (x, y) in p.blocks() {
+            if x < 0 || x >= W as i32 || y >= H as i32 {
+                return true;
+            }
+            if y >= 0 && self.cells[y as usize][x as usize] != Cell::Empty {
+                return true;
+            }
+        }
+        false
     }
 
     pub fn move_side(&mut self, dx: i32) {
@@ -159,15 +174,50 @@ impl Board {
     }
 
     fn lock_active(&mut self) {
-        // TODO: convert active blocks into Solid cells if y>=0
-        // Then clear complete lines, update score/lines, and spawn next piece.
-        unimplemented!()
+        let mut above_top = false;
+        for (x, y) in self.active.blocks() {
+            if y < 0 {
+                above_top = true;
+            } else if x >= 0 && x < W as i32 && y >= 0 && y < H as i32 {
+                self.cells[y as usize][x as usize] = Cell::Solid(self.active.kind);
+            }
+        }
+
+        let cleared = self.clear_lines();
+        self.lines_cleared = self.lines_cleared.saturating_add(cleared);
+        self.score = self.score.saturating_add(match cleared {
+            1 => 100,
+            2 => 300,
+            3 => 500,
+            4 => 800,
+            _ => 0,
+        });
+
+        if above_top {
+            self.game_over = true;
+            return;
+        }
+        self.spawn_new_active();
     }
 
     pub fn clear_lines(&mut self) -> u32 {
-        // TODO: remove full rows; return how many were cleared.
-        // Strategy: collect rows to keep, then fill from bottom.
-        unimplemented!()
+        let kept: Vec<[Cell; W]> = self
+            .cells
+            .iter()
+            .filter(|row| row.iter().any(|cell| *cell == Cell::Empty))
+            .copied()
+            .collect();
+
+        let cleared = (H - kept.len()) as u32;
+        if cleared == 0 {
+            return 0;
+        }
+
+        let mut new_cells = [[Cell::Empty; W]; H];
+        let start = H - kept.len();
+        new_cells[start..].copy_from_slice(&kept);
+        self.cells = new_cells;
+        cleared
     }
 }
 
