@@ -119,10 +119,6 @@ impl Board {
         }
     }
 
-    fn in_bounds(x: i32, y: i32) -> bool {
-        x >= 0 && x < W as i32 && y < H as i32
-    }
-
     pub fn collides(&self, p: &Piece) -> bool {
         for (x, y) in p.blocks() {
             if x < 0 || x >= W as i32 || y >= H as i32 {
@@ -145,13 +141,33 @@ impl Board {
     }
 
     pub fn rotate_cw(&mut self) {
-        if self.game_over { return; }
-        let mut np = self.active.clone();
-        np.rot = np.rot.cw();
-        // simple: try rotated, else keep original (no wall kicks in v1)
-        if !self.collides(&np) {
-            self.active = np;
+        if self.game_over {
+            return;
         }
+
+        let mut rotated = self.active.clone();
+        rotated.rot = rotated.rot.cw();
+        for dx in [0, -1, 1] {
+            let mut candidate = rotated.clone();
+            candidate.x += dx;
+            if !self.collides(&candidate) {
+                self.active = candidate;
+                return;
+            }
+        }
+    }
+
+    pub fn ghost_piece(&self) -> Piece {
+        let mut ghost = self.active.clone();
+        loop {
+            let mut below = ghost.clone();
+            below.y += 1;
+            if self.collides(&below) {
+                break;
+            }
+            ghost = below;
+        }
+        ghost
     }
 
     pub fn soft_drop(&mut self) -> bool {
@@ -204,7 +220,7 @@ impl Board {
         let kept: Vec<[Cell; W]> = self
             .cells
             .iter()
-            .filter(|row| row.iter().any(|cell| *cell == Cell::Empty))
+            .filter(|row| row.contains(&Cell::Empty))
             .copied()
             .collect();
 
