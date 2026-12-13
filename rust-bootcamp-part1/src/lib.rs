@@ -43,8 +43,10 @@ pub struct Point {
 
 impl Point {
     pub fn distance_to(&self, other: &Point) -> f64 {
-        // TODO: Euclidean distance
-        todo!()
+        //  Euclidean distance
+        let dx = self.x - other.x;
+        let dy = self.y - other.y;
+        (dx * dx + dy * dy).sqrt()
     }
 
     pub fn origin() -> Self {
