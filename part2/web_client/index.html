@@ -6,11 +6,14 @@
   <title>Tiny Tetris (Rust + WASM)</title>
   <style>
     body { background:#0e0f13; color:#eaeaea; font-family:system-ui; display:flex; flex-direction:column; align-items:center; gap:8px; }
-    canvas { background:#111; border:1px solid #333; image-rendering: pixelated; }
+    canvas { background:#111; border:1px solid #333; image-rendering:pixelated; touch-action:none; max-width:90vw; height:auto; }
     .hud { display:flex; gap:16px; }
     kbd { padding:2px 6px; border:1px solid #666; border-bottom-width:2px; border-radius:4px; background:#222; }
+    .controls { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+    .controls button { min-width:64px; min-height:48px; font-size:20px; touch-action:manipulation; }
   </style>
   <link data-trunk rel="rust" />
+  <link data-trunk rel="copy-file" href="sfx.wav" />
 </head>
 <body>
   <h1>Tiny Tetris</h1>
@@ -18,9 +21,40 @@
     <div>Move: <kbd>←</kbd><kbd>→</kbd> • Rotate: <kbd>↑</kbd> • Soft Drop: <kbd>↓</kbd> • Hard Drop: <kbd>Space</kbd> • Pause: <kbd>P</kbd></div>
   </div>
   <canvas id="game" width="300" height="600"></canvas>
-  <script type="module">
-    import init from "./web_client.js";
-    init();
+  <div class="controls" aria-label="Mobile controls">
+    <button type="button" data-key="ArrowLeft" aria-label="Move left">←</button>
+    <button type="button" data-key="ArrowRight" aria-label="Move right">→</button>
+    <button type="button" data-key="ArrowUp" aria-label="Rotate">↻</button>
+    <button type="button" data-key="ArrowDown" aria-label="Soft drop">↓</button>
+    <button type="button" data-key=" " aria-label="Hard drop">Drop</button>
+  </div>
+  <audio id="sfx" preload="auto" src="./sfx.wav"></audio>
+
+  <script>
+    // Mobile buttons reuse the same document keydown path as a physical keyboard.
+    document.querySelectorAll("[data-key]").forEach((button) => {
+      button.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: button.dataset.key }));
+      });
+    });
+
+    // Swipe left/right/down and swipe up to rotate.
+    const canvas = document.getElementById("game");
+    let start = null;
+    canvas.addEventListener("pointerdown", (event) => {
+      start = { x: event.clientX, y: event.clientY };
+    });
+    canvas.addEventListener("pointerup", (event) => {
+      if (!start) return;
+      const dx = event.clientX - start.x;
+      const dy = event.clientY - start.y;
+      const key = Math.abs(dx) > Math.abs(dy)
+        ? (dx < 0 ? "ArrowLeft" : "ArrowRight")
+        : (dy < 0 ? "ArrowUp" : "ArrowDown");
+      document.dispatchEvent(new KeyboardEvent("keydown", { key }));
+      start = null;
+    });
   </script>
 </body>
 </html>
