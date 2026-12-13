@@ -25,8 +25,8 @@ pub fn take_ownership(s: String) -> usize {
 }
 
 pub fn borrow_first_char(s: &str) -> Option<char> {
-    // TODO: return the first char without taking ownership
-    todo!()
+    // return the first char without taking ownership
+    s.chars().next()
 }
 
 pub fn push_exclamation(s: &mut String) {
