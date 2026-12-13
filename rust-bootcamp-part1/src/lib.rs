@@ -62,8 +62,13 @@ pub enum Shape {
 
 impl Shape {
     pub fn area(&self) -> f64 {
-        // TODO: match on self, compute area
-        todo!()
+        // match on self, compute area
+        match self {
+            Shape::Circle { radius, .. } => {
+                std::f64::consts::PI * radius * radius
+            }
+            Shape::Rect { w, h, .. } => w * h,
+        }
     }
 }
 
@@ -87,19 +92,24 @@ impl Plottable for (f64, f64) {
 // Note the explicit lifetime tying the returned reference to the input slice.
 pub fn furthest_from_origin<T: Plottable>(items: &[T]) -> Option<&T> {
     // TODO: iterate, compute squared distance, track max, return reference
-    todo!()
-}
+    items.iter().max_by(|a, b| {
+        let dist_a = a.x() * a.x() + a.y() * a.y();
+        let dist_b = b.x() * b.x() + b.y() * b.y();
+
+        dist_a.total_cmp(&dist_b)
+    })}
 
 // ---------- 5. ERRORS & OPTION/RESULT ----------
 pub fn parse_port(s: &str) -> Result<u16, String> {
-    // TODO: parse string into u16; map errors into a friendly String
+    // parse string into u16; map errors into a friendly String
     // hint: use s.parse::<u16>()
-    todo!()
+     s.parse::<u16>()
+        .map_err(|_| format!("Invalid port: {}", s))
 }
 
 // ---------- 6. ITERATORS & CLOSURES ----------
 pub fn even_squares(n: u32) -> Vec<u32> {
-    // TODO: all even numbers from 0..=n, squared, collected to Vec
+    // all even numbers from 0..=n, squared, collected to Vec
     // hint: (0..=n).filter(...).map(...).collect()
     todo!()
 }
