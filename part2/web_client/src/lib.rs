@@ -1,13 +1,12 @@
 use game_core::*;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
-use web_sys::{window, CanvasRenderingContext2d, HtmlCanvasElement, KeyboardEvent};
+use web_sys::{window, CanvasRenderingContext2d, HtmlCanvasElement, HtmlAudioElement, KeyboardEvent};
 use std::cell::RefCell;
 use std::rc::Rc;
 
 #[wasm_bindgen(start)]
 pub fn start() -> Result<(), JsValue> {
-    #[cfg(debug_assertions)]
     console_error_panic_hook::set_once();
 
     let win = window().unwrap();
@@ -18,8 +17,16 @@ pub fn start() -> Result<(), JsValue> {
         .get_context("2d")?
         .unwrap()
         .dyn_into::<CanvasRenderingContext2d>()?;
+    let audio: HtmlAudioElement = doc.get_element_by_id("sfx")
+        .unwrap()
+        .dyn_into::<HtmlAudioElement>()?;
 
-    let app = Rc::new(RefCell::new(App::new(ctx, canvas.width() as f64, canvas.height() as f64)));
+    let app = Rc::new(RefCell::new(App::new(
+        ctx,
+        canvas.width() as f64,
+        canvas.height() as f64,
+        audio,
+    )));
 
     // Keyboard input
     {
@@ -32,8 +39,12 @@ pub fn start() -> Result<(), JsValue> {
                 "ArrowRight" => a.board.move_side(1),
                 "ArrowUp"    => a.board.rotate_cw(),
                 "ArrowDown"  => { a.want_soft_drop = true; }
-                " "          => a.board.hard_drop(),
+                " "          => {
+                    a.board.hard_drop();
+                    a.play_sfx();
+                }
                 "p" | "P"    => a.paused = !a.paused,
+                "r" | "R" if a.board.game_over => { win.location().reload().ok(); }
                 _ => {}
             }
         });
@@ -53,7 +64,7 @@ pub fn start() -> Result<(), JsValue> {
 
     *g.borrow_mut() = Some(Closure::new(move || {
         let t = now_ms();
-        let dt = (t - last_ms) as f64 / 1000.0;
+        let dt = (t - last_ms) / 1000.0;
         last_ms = t;
 
         {
@@ -83,6 +94,7 @@ fn now_ms() -> f64 {
 
 struct App {
     ctx: CanvasRenderingContext2d,
+    audio: HtmlAudioElement,
     w_px: f64,
     h_px: f64,
     cell: f64,
@@ -94,10 +106,10 @@ struct App {
 }
 
 impl App {
-    fn new(ctx: CanvasRenderingContext2d, w_px: f64, h_px: f64) -> Self {
+    fn new(ctx: CanvasRenderingContext2d, w_px: f64, h_px: f64, audio: HtmlAudioElement) -> Self {
         let cell = (w_px / W as f64).min(h_px / H as f64);
         Self {
-            ctx, w_px, h_px, cell,
+            ctx, audio, w_px, h_px, cell,
             board: Board::default(),
             drop_timer: 0.0,
             drop_interval: 0.8, // seconds per step, speeds up with lines
@@ -116,7 +128,9 @@ impl App {
         // Soft drop
         if self.want_soft_drop {
             let moved = self.board.soft_drop();
-            if !moved { /* locked */ }
+            if !moved {
+                self.play_sfx();
+            }
             self.want_soft_drop = false;
         }
 
@@ -124,14 +138,24 @@ impl App {
         self.drop_timer += dt;
         if self.drop_timer >= self.drop_interval {
             self.drop_timer = 0.0;
-            self.board.soft_drop();
+            if !self.board.soft_drop() {
+                self.play_sfx();
+            }
         }
     }
 
     fn draw(&mut self) {
         // clear
-        self.ctx.set_fill_style_str(&"#0b0c10");
+        self.ctx.set_fill_style_str("#0b0c10");
         self.ctx.fill_rect(0.0, 0.0, self.w_px, self.h_px);
+
+        // Ghost piece: faint outline of the position where hard drop will land.
+        let ghost = self.board.ghost_piece();
+        for (x, y) in ghost.blocks() {
+            if y >= 0 {
+                self.draw_ghost_cell(x, y);
+            }
+        }
 
         // settled cells
         for y in 0..H {
@@ -156,14 +180,33 @@ impl App {
 
     fn draw_cell(&self, x: i32, y: i32, k: PieceKind) {
         let (px, py) = (x as f64 * self.cell, y as f64 * self.cell);
-        self.ctx.set_fill_style_str(&piece_color(k));
+        self.ctx.set_fill_style_str(piece_color(k));
         self.ctx.fill_rect(px, py, self.cell - 1.0, self.cell - 1.0);
     }
 
+    fn draw_ghost_cell(&self, x: i32, y: i32) {
+        let px = x as f64 * self.cell;
+        let py = y as f64 * self.cell;
+        self.ctx.set_stroke_style_str("rgba(255,255,255,0.28)");
+        self.ctx.set_line_width(2.0);
+        self.ctx.stroke_rect(
+            px + 1.0,
+            py + 1.0,
+            self.cell - 3.0,
+            self.cell - 3.0,
+        );
+    }
+
+    fn play_sfx(&self) {
+        self.audio.pause().ok();
+        self.audio.set_current_time(0.0);
+        self.audio.play().ok();
+    }
+
     fn overlay_text(&self, msg: &str) {
-        self.ctx.set_fill_style_str(&"rgba(0,0,0,0.5)");
+        self.ctx.set_fill_style_str("rgba(0,0,0,0.5)");
         self.ctx.fill_rect(0.0, 0.0, self.w_px, self.h_px);
-        self.ctx.set_fill_style_str(&"#fff");
+        self.ctx.set_fill_style_str("#fff");
         self.ctx.set_font("bold 20px system-ui");
         self.ctx.fill_text(msg, 10.0, self.h_px / 2.0).ok();
     }
